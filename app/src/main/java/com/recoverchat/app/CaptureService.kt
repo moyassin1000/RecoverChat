@@ -17,10 +17,10 @@ class CaptureService : NotificationListenerService() {
         val app = if (sbn.packageName == "com.whatsapp") "WhatsApp" else "WhatsApp Business"
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val rows = mutableListOf<Triple<String,String,Long>>()
-        val style = Notification.MessagingStyle.extractMessagingStyleFromNotification(n)
+        val style = androidx.core.app.NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         if (style != null && style.messages.isNotEmpty()) {
             for (m in style.messages) {
-                val sender = if (android.os.Build.VERSION.SDK_INT >= 28) m.senderPerson?.name?.toString() else @Suppress("DEPRECATION") m.sender?.toString()
+                val sender = m.person?.name?.toString()
                 if (sender.isNullOrBlank()) continue
                 val body = m.text?.toString().orEmpty()
                 if (CaptureRules.eligible(m.timestamp, since) && body.isNotBlank()) rows += Triple(sender, body.take(16000), m.timestamp)

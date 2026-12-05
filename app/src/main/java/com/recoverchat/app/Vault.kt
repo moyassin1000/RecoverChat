@@ -17,9 +17,9 @@ import javax.crypto.spec.GCMParameterSpec
 
 data class Entry(val id: Long, val app: String, val sender: String, val text: String, val time: Long, val notice: Boolean)
 
-class Vault private constructor(context: Context): SQLiteOpenHelper(context, "history.db", null, 1) {
+class Vault private constructor(private val context: Context): SQLiteOpenHelper(context, "history.db", null, 1) {
     companion object {
-        private const val WEEK = 7L * 24 * 60 * 60 * 1000
+        private const val DAY = 24L * 60 * 60 * 1000
         @Volatile private var instance: Vault? = null
         fun get(context: Context): Vault = instance ?: synchronized(this) {
             instance ?: Vault(context.applicationContext).also { instance = it }
@@ -70,12 +70,12 @@ class Vault private constructor(context: Context): SQLiteOpenHelper(context, "hi
         }, SQLiteDatabase.CONFLICT_IGNORE)
     }
     @Synchronized fun purge() {
-        writableDatabase.delete("history", "time < ?", arrayOf((System.currentTimeMillis() - WEEK).toString()))
+        writableDatabase.delete("history", "time < ?", arrayOf((System.currentTimeMillis() - DAY * context.getSharedPreferences("capture", Context.MODE_PRIVATE).getInt("retention", 7).coerceIn(1, 90)).toString()))
     }
     @Synchronized fun entries(): List<Entry> {
         purge()
         val list = mutableListOf<Entry>()
-        readableDatabase.query("history", arrayOf("id", "time", "payload"), null, null, null, null, "time DESC, id DESC", "1000").use { cursor ->
+        readableDatabase.query("history", arrayOf("id", "time", "payload"), null, null, null, null, "time DESC, id DESC", "10000").use { cursor ->
             while (cursor.moveToNext()) {
                 val payload = JSONObject(decrypt(cursor.getString(2)))
                 val text = payload.getString("text")

@@ -5,7 +5,18 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager
+import androidx.core.content.ContextCompat
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -26,9 +37,19 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val prefs by lazy { getSharedPreferences("capture", MODE_PRIVATE) }
     private val vault by lazy { Vault.get(this) }
+    private val ads by lazy { Ads(this) }
+    private var unlocked by mutableStateOf(false)
+    private fun authenticate() {
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) return
+        BiometricPrompt(this, ContextCompat.getMainExecutor(this), object: BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlocked = true }
+        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("RecoverChat").setAllowedAuthenticators(authenticators).build())
+    }
+    override fun onStop() { if (prefs.getBoolean("lock", false)) unlocked = false; super.onStop() }
     private fun access(): Boolean = getSystemService(NotificationManager::class.java)
         .isNotificationListenerAccessGranted(android.content.ComponentName(this, CaptureService::class.java))
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,11 +57,34 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF36D7A8), background = Color(0xFF101C23), surface = Color(0xFF1A2C33))) {
-                Surface(modifier = Modifier.fillMaxSize()) { Home() }
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    var splash by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { delay(1500); splash = false }
+                    if (splash) Intro() else if (prefs.getBoolean("lock", false) && !unlocked) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Button(onClick = { authenticate() }) { Text("Unlock / فتح القفل") } }
+                    } else Home()
+                }
             }
         }
     }
 
+    @Composable private fun Intro() {
+        val transition = rememberInfiniteTransition(label = "intro")
+        val spin by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "orbit")
+        val scale by animateFloatAsState(1f, spring(dampingRatio = .55f), label = "stack")
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(180.dp).rotate(spin / 4f).scale(scale), contentAlignment = Alignment.Center) {
+                    listOf("💬","↶","🎧","📁","🛡","▣").forEachIndexed { i, glyph ->
+                        val angle = (i*60f + spin) * Math.PI/180.0
+                        val radius = (48f * (1f-spin/420f)).coerceAtLeast(10f)
+                        Box(Modifier.offset((kotlin.math.cos(angle)*radius).dp, (kotlin.math.sin(angle)*radius).dp).size(62.dp).rotate(-spin/4f).background(Color(0xFF17594E), CircleShape),contentAlignment=Alignment.Center) { Text(glyph,fontSize=27.sp) }
+                    }
+                }
+                Text("RecoverChat", fontSize=32.sp, fontWeight=FontWeight.Bold)
+            }
+        }
+    }
     @Composable private fun Home() {
         val ar = java.util.Locale.getDefault().language == "ar"
         fun tr(en: String, arabic: String) = if (ar) arabic else en
@@ -52,6 +96,14 @@ class MainActivity : ComponentActivity() {
         var consent by remember { mutableStateOf(false) }
         var clear by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf(false) }
+        var retention by remember { mutableIntStateOf(prefs.getInt("retention",7)) }
+        var adEnabled by remember { mutableStateOf(prefs.getBoolean("ads", false)) }
+        var lockEnabled by remember { mutableStateOf(prefs.getBoolean("lock", false)) }
+        var rewardUntil by remember { mutableStateOf(0L) }
+        var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+        var onlyFavorites by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(adEnabled) { if(adEnabled) ads.start() }
         LaunchedEffect(Unit) {
             while (true) {
                 allowed = access()
@@ -65,7 +117,7 @@ class MainActivity : ComponentActivity() {
         if (consent) AlertDialog(
             onDismissRequest = { consent = false },
             title = { Text(tr("Enable notification history?", "تفعيل سجل الإشعارات؟")) },
-            text = { Text(tr("RecoverChat reads visible WhatsApp and WhatsApp Business message notifications on your own device only. Android grants notification access broadly, but other apps are ignored. Text is encrypted locally, retained for up to seven days during regular use, and never uploaded. You can stop or erase it at any time. Old deleted messages cannot be recovered.", "يحفظ التطبيق نصوص إشعارات واتساب وواتساب للأعمال الظاهرة على جهازك فقط. يمنح أندرويد وصولاً عاماً للإشعارات لكن التطبيق يتجاهل التطبيقات الأخرى. تُشفّر النصوص محلياً وتُحفظ لمدة تصل إلى سبعة أيام أثناء الاستخدام المنتظم دون رفعها. يمكنك إيقاف الحفظ أو حذف البيانات. لا يمكن استرجاع الرسائل القديمة المحذوفة.")) },
+            text = { Text(tr("RecoverChat reads visible WhatsApp and WhatsApp Business message notifications on your own device only. Android grants notification access broadly, but other apps are ignored. Text is encrypted locally, retained for the selected period during regular use, and never uploaded. You can stop or erase it at any time. Old deleted messages cannot be recovered.", "يحفظ التطبيق نصوص إشعارات واتساب وواتساب للأعمال الظاهرة على جهازك فقط. يمنح أندرويد وصولاً عاماً للإشعارات لكن التطبيق يتجاهل التطبيقات الأخرى. تُشفّر النصوص محلياً وتُحفظ لمدة الاحتفاظ المحددة أثناء الاستخدام المنتظم دون رفعها. يمكنك إيقاف الحفظ أو حذف البيانات. لا يمكن استرجاع الرسائل القديمة المحذوفة.")) },
             confirmButton = { Button(onClick = {
                 prefs.edit().putLong("enabledAt", System.currentTimeMillis()).putBoolean("captureError", false).apply()
                 enabled = true; consent = false
@@ -79,7 +131,7 @@ class MainActivity : ComponentActivity() {
             text = { Text(tr("This deletes local copies and stops capture. Original WhatsApp messages are unchanged.", "يحذف النسخ المحلية ويوقف الحفظ. رسائل واتساب الأصلية لن تتغير.")) },
             confirmButton = { Button(onClick = {
                 prefs.edit().putLong("enabledAt", 0).apply(); enabled = false
-                runCatching { vault.clear() }.onSuccess { entries = emptyList() }.onFailure { error = true }
+                runCatching { vault.clear(); MediaVault(this@MainActivity).clear() }.onSuccess { entries = emptyList() }.onFailure { error = true }
                 clear = false
             }) { Text(tr("Erase", "حذف")) } },
             dismissButton = { TextButton(onClick = { clear = false }) { Text(tr("Cancel", "إلغاء")) } }
@@ -106,22 +158,45 @@ class MainActivity : ComponentActivity() {
             TabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("History", "السجل")) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("Notices", "الحذف")) })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("Settings", "الإعدادات")) })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("Media", "الوسائط")) })
+                Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("Settings", "الإعدادات")) })
             }
             Spacer(Modifier.height(10.dp))
-            if (tab == 2) {
+            if (tab == 2) { MediaScreen(ar) } else if (tab == 3) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Text(tr("Privacy & storage", "الخصوصية والتخزين"), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
-                Text(tr("Local encrypted text only. No uploads, ads or media capture in this build. Entries expire after seven days and are removed when the app next processes history. A deletion notice cannot identify a specific removed message.", "نصوص محلية مشفّرة فقط. لا رفع أو إعلانات أو حفظ وسائط في هذا الإصدار. تُحذف السجلات المنتهية بعد سبعة أيام عند معالجة السجل التالية. إشعار الحذف لا يحدد رسالة محذوفة بعينها."))
+                Text(tr("Messages are encrypted locally. Imported files are private app copies, not encrypted. No message content is shared with advertising services. Deletion notices cannot identify a specific removed message.", "الرسائل مشفّرة محلياً. الملفات المستوردة نسخ خاصة بالتطبيق غير مشفّرة. لا تُشارك المحادثات مع الإعلانات. إشعار الحذف لا يحدد رسالة بعينها."))
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text(tr("Notification access", "إذن الإشعارات")) }
                 OutlinedButton(onClick = { prefs.edit().putLong("enabledAt", 0).apply(); enabled = false }) { Text(tr("Stop capture", "إيقاف الحفظ")) }
                 OutlinedButton(onClick = { clear = true }) { Text(tr("Clear all saved data", "حذف كل البيانات المحفوظة")) }
-                Text("V1.0 • Build 1")
+                Text(tr("Retention: $retention days", "مدة الاحتفاظ: $retention يوم"))
+                Slider(value=retention.toFloat(), onValueChange={ retention=it.toInt().coerceIn(1,90); prefs.edit().putInt("retention",retention).apply() }, valueRange=1f..90f)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(tr("Device lock","قفل الجهاز"),Modifier.weight(1f))
+                    Switch(checked=lockEnabled,onCheckedChange={ desired ->
+                        if (desired && BiometricManager.from(this@MainActivity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)!=BiometricManager.BIOMETRIC_SUCCESS) return@Switch
+                        lockEnabled=desired; unlocked=!desired; prefs.edit().putBoolean("lock",desired).apply()
+                    })
+                }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(tr("Opt in to test ads (Google)","تفعيل إعلانات جوجل التجريبية اختيارياً"),Modifier.weight(1f))
+                    Switch(checked=adEnabled,onCheckedChange={adEnabled=it; prefs.edit().putBoolean("ads",it).apply()})
+                }
+                if (adEnabled) {
+                    Text(tr("Google may process device and advertising data; no message content is sent.","قد تعالج جوجل بيانات الجهاز والإعلانات؛ لا يُرسل محتوى المحادثات."))
+                    OutlinedButton(onClick={ads.privacy()}) { Text(tr("Ad privacy","خصوصية الإعلانات")) }
+                    OutlinedButton(onClick={ads.reward { rewardUntil=System.currentTimeMillis()+3600000L }}) { Text(tr("Optional ad: hide banner for 1 hour","إعلان اختياري: إخفاء البانر ساعة")) }
+                    if (System.currentTimeMillis()>rewardUntil) ads.Banner(Modifier.fillMaxWidth())
+                }
+                Text("V2.0 • Build 2")
+                }
             } else {
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(tr("Search history", "البحث في السجل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (tab == 1) Text(tr("Notices only; not proof of a matched deletion.", "إشعارات الحذف فقط، دون تأكيد مطابقة رسالة بعينها."), modifier = Modifier.padding(vertical = 8.dp))
-                val filtered = entries.filter { (tab == 0 || it.notice) && (it.sender.contains(query, true) || it.text.contains(query, true)) }
+                Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(onlyFavorites,{onlyFavorites=it}); Text(tr("Favorites only","المفضلة فقط")) }
+                val filtered = entries.filter { (tab == 0 || it.notice) && (!onlyFavorites || it.id.toString() in favorites) && (it.sender.contains(query, true) || it.text.contains(query, true)) }
                 if (filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(tr("No saved notifications yet", "لا توجد إشعارات محفوظة"), color = Color(0xFFB7C8CC))
                 } else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 12.dp)) {
@@ -132,6 +207,7 @@ class MainActivity : ComponentActivity() {
                                 Text(entry.app + " • " + DateFormat.getDateTimeInstance().format(Date(entry.time)), style = MaterialTheme.typography.labelSmall)
                                 Spacer(Modifier.height(6.dp))
                                 Text(entry.text)
+                                TextButton(onClick={ val id=entry.id.toString(); favorites=if(id in favorites) favorites-id else favorites+id; prefs.edit().putStringSet("favorites",favorites).apply() }) { Text(if(entry.id.toString() in favorites) "★" else "☆") }
                                 if (entry.notice) Text(tr("Deletion notice", "إشعار حذف"), color = Color(0xFFFFBD88))
                                 TextButton(onClick = { runCatching { vault.delete(entry.id) }.onSuccess { entries = entries.filter { it.id != entry.id } }.onFailure { error = true } }) { Text(tr("Delete local copy", "حذف النسخة المحلية")) }
                             }

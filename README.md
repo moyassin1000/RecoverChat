@@ -1,11 +1,2 @@
-# RecoverChat — V1.0 Build 1
-
-Android notification history for WhatsApp and WhatsApp Business. Independent app, not affiliated with Meta. For use on your own device only.
-
-This first version stores newly received visible notification text after explicit opt-in, locally encrypted using Android Keystore. It does not access WhatsApp databases, recover old messages, guarantee detection of deletions, or upload messages. A deletion notice is displayed as a notice only, never as proof that a specific message was deleted. Media and advertising are not implemented yet.
-
-Build: JDK 17, Gradle 8.11.1, Android SDK 35. Run `gradle :app:assembleDebug :app:testDebugUnitTest`. GitHub Actions builds debug APK and unsigned release AAB. Test on a real device before distribution. No secrets or signing keys in this public repository.
-
-Privacy: default seven-day retention, manual clear, disable capture at any time. No network permission. No backups. Do not use to monitor other people's devices.
-
-All rights reserved. No license granted to copy or redistribute.
+# RecoverChat V2.0 Build 2
+Independent Android notification history for personal devices. Explicit opt-in; WhatsApp and WhatsApp Business only. Message text encrypted locally, no cloud sync, no access to private WhatsApp databases. Notifications may not be complete; deletion notices are not reliable matches to original messages. Media import uses Android document picker; manually choose existing accessible files. No automatic media interception or recovery of view-once files. Imported media uses app-private storage, not additional encryption. Optional test ads use Google SDK and UMP; no production ad IDs, no billing. Arabic/English UI, search, favorites, configurable retention, local data removal, animated intro, device authentication. Test on real hardware before release. Public repo, standard Linux runner, no signing secrets. Release AAB unsigned. All rights reserved.
