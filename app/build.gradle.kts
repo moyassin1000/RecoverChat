@@ -5,15 +5,15 @@ plugins {
 }
 android {
     namespace = "com.recoverchat.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.recoverchat.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 5
-        versionName = "2.3"
+        targetSdk = 36
+        versionCode = 6
+        versionName = "2.4"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -28,9 +28,9 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
-    implementation("com.android.billingclient:billing:8.1.0")
-    implementation("com.google.android.gms:play-services-ads:24.2.0")
-    implementation("com.google.android.ump:user-messaging-platform:3.2.0")
+    debugImplementation("com.android.billingclient:billing:8.1.0")
+    debugImplementation("com.google.android.gms:play-services-ads:24.2.0")
+    debugImplementation("com.google.android.ump:user-messaging-platform:3.2.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

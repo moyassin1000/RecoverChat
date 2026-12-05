@@ -23,11 +23,11 @@ class CaptureService : NotificationListenerService() {
                 val sender = m.person?.name?.toString()
                 if (sender.isNullOrBlank()) continue
                 val body = m.text?.toString().orEmpty()
-                if (CaptureRules.eligible(m.timestamp, since) && body.isNotBlank()) rows += Triple(sender, body.take(16000), m.timestamp)
+                if (CaptureRules.eligible(m.timestamp, since) && CaptureRules.shouldStore(body)) rows += Triple(sender, body.take(16000), m.timestamp)
             }
         } else if (n.category == Notification.CATEGORY_MESSAGE) {
             val body = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-            if (title.isNotBlank() && body.isNotBlank()) rows += Triple(title, body.take(16000), sbn.postTime)
+            if (title.isNotBlank() && CaptureRules.shouldStore(body)) rows += Triple(title, body.take(16000), sbn.postTime)
         }
         if (rows.isEmpty()) return
         worker.execute {
@@ -36,7 +36,7 @@ class CaptureService : NotificationListenerService() {
                 for ((sender, body, time) in rows) {
                     val vault=Vault.get(this)
                     synchronized(vault) {
-                        if(prefs.getLong("enabledAt",0)==since) vault.save(app,sbn.key,sender.take(500),body,time)
+                        if(prefs.getLong("enabledAt",0)==since && CaptureRules.shouldStore(body)) vault.save(app,sbn.key,sender.take(500),body,time)
                     }
                 }
             }.onFailure { prefs.edit().putBoolean("captureError", true).apply() }

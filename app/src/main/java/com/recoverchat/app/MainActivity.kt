@@ -108,7 +108,7 @@ class MainActivity : FragmentActivity() {
         var clear by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf(false) }
         var retention by remember { mutableIntStateOf(prefs.getInt("retention",7)) }
-        var adEnabled by remember { mutableStateOf(prefs.getBoolean("ads", false)) }
+        var adEnabled by remember { mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("ads", false)) }
         var lockEnabled by remember { mutableStateOf(prefs.getBoolean("lock", false)) }
         var rewardUntil by remember { mutableStateOf(0L) }
         var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
@@ -129,7 +129,7 @@ class MainActivity : FragmentActivity() {
         if (consent) AlertDialog(
             onDismissRequest = { consent = false },
             title = { Text(tr("Enable notification history?", "تفعيل سجل الإشعارات؟")) },
-            text = { Text(tr("RecoverChat reads visible WhatsApp and WhatsApp Business message notifications on your own device only. Android grants notification access broadly, but other apps are ignored. Text is encrypted locally, retained for the selected period during regular use, and never uploaded. You can stop or erase it at any time. Old deleted messages cannot be recovered.", "يحفظ التطبيق نصوص إشعارات واتساب وواتساب للأعمال الظاهرة على جهازك فقط. يمنح أندرويد وصولاً عاماً للإشعارات لكن التطبيق يتجاهل التطبيقات الأخرى. تُشفّر النصوص محلياً وتُحفظ لمدة الاحتفاظ المحددة أثناء الاستخدام المنتظم دون رفعها. يمكنك إيقاف الحفظ أو حذف البيانات. لا يمكن استرجاع الرسائل القديمة المحذوفة.")) },
+            text = { Text(tr("RecoverChat reads visible WhatsApp and WhatsApp Business message notifications on your own device only. Android grants notification access broadly, but other apps are ignored. Text is encrypted locally, retained for the selected period during regular use, and never uploaded. You can stop or erase it at any time. Likely verification codes are skipped, but not all sensitive messages can be recognized. Do not enable on another person’s device. Old deleted messages cannot be recovered.", "يحفظ التطبيق نصوص إشعارات واتساب وواتساب للأعمال الظاهرة على جهازك فقط. يمنح أندرويد وصولاً عاماً للإشعارات لكن التطبيق يتجاهل التطبيقات الأخرى. تُشفّر النصوص محلياً وتُحفظ لمدة الاحتفاظ المحددة أثناء الاستخدام المنتظم دون رفعها. يمكنك إيقاف الحفظ أو حذف البيانات. يتم تجاهل رموز التحقق المحتملة، ولكن لا يمكن ضمان التعرف على كل الرسائل الحساسة. لا تفعّل الخدمة على جهاز شخص آخر. لا يمكن استرجاع الرسائل القديمة المحذوفة.")) },
             confirmButton = { Button(onClick = {
                 prefs.edit().putLong("enabledAt", System.currentTimeMillis()).putBoolean("captureError", false).apply()
                 enabled = true; consent = false
@@ -179,7 +179,7 @@ class MainActivity : FragmentActivity() {
                 Text(tr("Privacy & storage", "الخصوصية والتخزين"), style = MaterialTheme.typography.titleLarge)
                 Box { OutlinedButton(onClick={languageMenu=true}) { Text("Language / اللغة: "+(Labels.languages[selectedLanguage] ?: "System")) }; DropdownMenu(expanded=languageMenu,onDismissRequest={languageMenu=false}) { Labels.languages.forEach { (code,name) -> DropdownMenuItem(text={Text(name)},onClick={selectedLanguage=code;prefs.edit().putString("language",code).apply();languageMenu=false}) } } }
                 Spacer(Modifier.height(8.dp))
-                Text(tr("Messages are encrypted locally. Imported files are private app copies, not encrypted. No message content is shared with advertising services. Deletion notices cannot identify a specific removed message.", "الرسائل مشفّرة محلياً. الملفات المستوردة نسخ خاصة بالتطبيق غير مشفّرة. لا تُشارك المحادثات مع الإعلانات. إشعار الحذف لا يحدد رسالة بعينها."))
+                Text(tr("Messages are encrypted locally. Imported files are private app copies, not encrypted. This release has no advertising SDK or direct Internet permission. Deletion notices cannot identify a specific removed message.", "الرسائل مشفّرة محلياً. الملفات المستوردة نسخ خاصة بالتطبيق غير مشفّرة. نسخة الاختبار الرسمية لا تحتوي على SDK الإعلانات أو إذن الإنترنت المباشر. إشعار الحذف لا يحدد رسالة بعينها."))
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text(tr("Notification access", "إذن الإشعارات")) }
                 OutlinedButton(onClick = { prefs.edit().putLong("enabledAt", 0).apply(); enabled = false }) { Text(tr("Stop capture", "إيقاف الحفظ")) }
@@ -193,6 +193,7 @@ class MainActivity : FragmentActivity() {
                         lockEnabled=desired; unlocked=!desired; lockActive=desired; prefs.edit().putBoolean("lock",desired).apply()
                     })
                 }
+                if (BuildConfig.DEBUG) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(tr("Opt in to test ads (Google)","تفعيل إعلانات جوجل التجريبية اختيارياً"),Modifier.weight(1f))
                     Switch(checked=adEnabled,onCheckedChange={adEnabled=it; prefs.edit().putBoolean("ads",it).apply()})
@@ -203,6 +204,7 @@ class MainActivity : FragmentActivity() {
                     OutlinedButton(onClick={ads.reward { rewardUntil=System.currentTimeMillis()+3600000L }}) { Text(tr("Optional ad: hide banner for 1 hour","إعلان اختياري: إخفاء البانر ساعة")) }
                     if (System.currentTimeMillis()>rewardUntil) { ads.Banner(Modifier.fillMaxWidth()); ads.Native(Modifier.fillMaxWidth()) }
                 }
+                } else Text(tr("Offline internal test: no ads or purchases.","نسخة اختبار داخلية دون اتصال: لا إعلانات أو مشتريات."))
                 Divider()
                 BackupControls(ar)
                 Divider()
@@ -212,7 +214,7 @@ class MainActivity : FragmentActivity() {
                     Button(enabled=premium.price.isNotBlank()&&!premium.owned,onClick={premium.buy()}){Text(tr("Remove ads","إزالة الإعلانات")+" "+premium.price)}
                     TextButton(onClick={premium.restore()}){Text(tr("Restore purchases","استعادة المشتريات"))}
                 } else Text(tr("Store product not configured yet.","المنتج غير مهيأ بعد في متجر Google Play."))
-                Text("V2.3 • Build 5")
+                Text("V2.4 • Build 6")
                 }
             } else {
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(tr("Search history", "البحث في السجل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())

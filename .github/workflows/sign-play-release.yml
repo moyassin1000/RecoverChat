@@ -1,0 +1,45 @@
+name: Sign AAB for Google Play
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: play-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0"
+      - run: gradle --no-daemon :app:testReleaseUnitTest :app:bundleRelease
+      - run: python3 scripts/audit_release_manifest.py
+      - name: Sign using owner's existing upload key
+        shell: bash
+        env:
+          RC_KEYSTORE: ${{ secrets.RC_UPLOAD_KEYSTORE_BASE64 }}
+          RC_STORE_PASSWORD: ${{ secrets.RC_STORE_PASSWORD }}
+          RC_KEY_ALIAS: ${{ secrets.RC_KEY_ALIAS }}
+          RC_KEY_PASSWORD: ${{ secrets.RC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${RC_KEYSTORE:?Configure upload key secret}" "${RC_STORE_PASSWORD:?Configure store password}" "${RC_KEY_ALIAS:?Configure key alias}" "${RC_KEY_PASSWORD:?Configure key password}"
+          umask 077
+          keyfile="$(mktemp)"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$RC_KEYSTORE" | base64 --decode > "$keyfile"
+          jarsigner -keystore "$keyfile" -storepass:env RC_STORE_PASSWORD -keypass:env RC_KEY_PASSWORD -signedjar RecoverChat-Play-Release.aab app/build/outputs/bundle/release/app-release.aab "$RC_KEY_ALIAS"
+          jarsigner -verify RecoverChat-Play-Release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RecoverChat-Play-Signed-AAB
+          path: RecoverChat-Play-Release.aab
+          if-no-files-found: error

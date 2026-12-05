@@ -12,6 +12,12 @@ class CaptureRulesTest {
         assertFalse(CaptureRules.eligible(100, 101))
         assertTrue(CaptureRules.eligible(101, 101))
     }
+    @Test fun skipLikelyVerificationCodes() {
+        assertFalse(CaptureRules.shouldStore("Your verification code is 123456"))
+        assertFalse(CaptureRules.shouldStore("رمز التحقق هو ١٢٣٤٥٦"))
+        assertFalse(CaptureRules.shouldStore("123456"))
+        assertTrue(CaptureRules.shouldStore("Hello, see you tomorrow"))
+    }
     @Test fun exactNoticeOnly() {
         assertTrue(CaptureRules.notice("تم حذف هذه الرسالة"))
         assertFalse(CaptureRules.notice("I think this message was deleted yesterday"))
