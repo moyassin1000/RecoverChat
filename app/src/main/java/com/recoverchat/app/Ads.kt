@@ -7,6 +7,12 @@ import com.google.android.ump.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Button
+import android.view.View
 
 class Ads(private val activity: Activity) {
     private val consent = UserMessagingPlatform.getConsentInformation(activity)
@@ -58,6 +64,30 @@ class Ads(private val activity: Activity) {
         }
         ad.show(activity) { onReward() }
         return true
+    }
+    @Composable fun Native(modifier: Modifier=Modifier) {
+        if(!canShow()) return
+        var ad by remember{mutableStateOf<NativeAd?>(null)}
+        DisposableEffect(Unit){
+            var disposed=false
+            val loader=AdLoader.Builder(activity,"ca-app-pub-3940256099942544/2247696110").forNativeAd{loaded->
+                if(disposed)loaded.destroy() else {ad?.destroy();ad=loaded}
+            }.build()
+            loader.loadAd(AdRequest.Builder().build())
+            onDispose{disposed=true;ad?.destroy();ad=null}
+        }
+        val current=ad?:return
+        key(current) {AndroidView(modifier=modifier,factory={
+            NativeAdView(activity).apply{
+                val layout=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL;setPadding(20,16,20,16)}
+                val label=TextView(activity).apply{text="Ad / إعلان"}
+                val headline=TextView(activity).apply{text=current.headline;textSize=18f}
+                val body=TextView(activity).apply{text=current.body.orEmpty();visibility=if(current.body==null)View.GONE else View.VISIBLE}
+                val call=Button(activity).apply{text=current.callToAction.orEmpty();visibility=if(current.callToAction==null)View.GONE else View.VISIBLE}
+                layout.addView(label);layout.addView(headline);layout.addView(body);layout.addView(call)
+                addView(layout);headlineView=headline;bodyView=body;callToActionView=call;setNativeAd(current)
+            }
+        })}
     }
     @Composable fun Banner(modifier: Modifier = Modifier) {
         if (!canShow()) return

@@ -41,6 +41,8 @@ class MainActivity : FragmentActivity() {
     private val prefs by lazy { getSharedPreferences("capture", MODE_PRIVATE) }
     private val vault by lazy { Vault.get(this) }
     private val ads by lazy { Ads(this) }
+    private val premium by lazy { Premium(this) }
+    override fun onDestroy(){premium.close();super.onDestroy()}
     private var unlocked by mutableStateOf(false)
     private fun authenticate() {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -102,7 +104,8 @@ class MainActivity : FragmentActivity() {
         var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
         var onlyFavorites by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
-        LaunchedEffect(adEnabled) { if(adEnabled) ads.start() }
+        LaunchedEffect(Unit){premium.connect()}
+        LaunchedEffect(adEnabled,premium.owned) { if(adEnabled&&!premium.owned) ads.start() }
         LaunchedEffect(Unit) {
             while (true) {
                 allowed = access()
@@ -183,13 +186,22 @@ class MainActivity : FragmentActivity() {
                     Text(tr("Opt in to test ads (Google)","تفعيل إعلانات جوجل التجريبية اختيارياً"),Modifier.weight(1f))
                     Switch(checked=adEnabled,onCheckedChange={adEnabled=it; prefs.edit().putBoolean("ads",it).apply()})
                 }
-                if (adEnabled) {
+                if (adEnabled && !premium.owned) {
                     Text(tr("Google may process device and advertising data; no message content is sent.","قد تعالج جوجل بيانات الجهاز والإعلانات؛ لا يُرسل محتوى المحادثات."))
                     OutlinedButton(onClick={ads.privacy()}) { Text(tr("Ad privacy","خصوصية الإعلانات")) }
                     OutlinedButton(onClick={ads.reward { rewardUntil=System.currentTimeMillis()+3600000L }}) { Text(tr("Optional ad: hide banner for 1 hour","إعلان اختياري: إخفاء البانر ساعة")) }
-                    if (System.currentTimeMillis()>rewardUntil) ads.Banner(Modifier.fillMaxWidth())
+                    if (System.currentTimeMillis()>rewardUntil) { ads.Banner(Modifier.fillMaxWidth()); ads.Native(Modifier.fillMaxWidth()) }
                 }
-                Text("V2.1 • Build 3")
+                Divider()
+                BackupControls(ar)
+                Divider()
+                Text("Premium")
+                if(Premium.CONFIGURED){
+                    Text(premium.status)
+                    Button(enabled=premium.price.isNotBlank()&&!premium.owned,onClick={premium.buy()}){Text(tr("Remove ads","إزالة الإعلانات")+" "+premium.price)}
+                    TextButton(onClick={premium.restore()}){Text(tr("Restore purchases","استعادة المشتريات"))}
+                } else Text(tr("Store product not configured yet.","المنتج غير مهيأ بعد في متجر Google Play."))
+                Text("V2.2 • Build 4")
                 }
             } else {
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(tr("Search history", "البحث في السجل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -207,7 +219,14 @@ class MainActivity : FragmentActivity() {
                                 Spacer(Modifier.height(6.dp))
                                 Text(entry.text)
                                 TextButton(onClick={ val id=entry.id.toString(); favorites=if(id in favorites) favorites-id else favorites+id; prefs.edit().putStringSet("favorites",favorites).apply() }) { Text(if(entry.id.toString() in favorites) "★" else "☆") }
-                                if (entry.notice) Text(tr("Deletion notice", "إشعار حذف"), color = Color(0xFFFFBD88))
+                                if (entry.notice) {
+                                    Text(tr("Deletion notice", "إشعار حذف"), color = Color(0xFFFFBD88))
+                                    val candidates=entries.filter{!it.notice&&CaptureRules.sameEvent(it,entry)}
+                                    if(candidates.size==1) Text(tr("Possible previous content (not confirmed): ","محتوى سابق محتمل (غير مؤكد): ")+candidates.first().text)
+                                } else {
+                                    val variants=entries.filter{!it.notice&&CaptureRules.sameEvent(it,entry)}
+                                    if(variants.isNotEmpty()) Text(tr("Another version of the same notification; edit not confirmed.","نسخة أخرى للإشعار نفسه؛ التعديل غير مؤكد."))
+                                }
                                 TextButton(onClick = { runCatching { vault.delete(entry.id) }.onSuccess { entries = entries.filter { it.id != entry.id } }.onFailure { error = true } }) { Text(tr("Delete local copy", "حذف النسخة المحلية")) }
                             }
                         }

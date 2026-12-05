@@ -15,7 +15,7 @@ import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class Entry(val id: Long, val app: String, val sender: String, val text: String, val time: Long, val notice: Boolean)
+data class Entry(val id: Long, val app: String, val sender: String, val text: String, val time: Long, val notice: Boolean, val event: String = "")
 
 class Vault private constructor(private val context: Context): SQLiteOpenHelper(context, "history.db", null, 1) {
     companion object {
@@ -26,7 +26,7 @@ class Vault private constructor(private val context: Context): SQLiteOpenHelper(
         }
     }
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY, digest TEXT UNIQUE NOT NULL, time INTEGER NOT NULL, payload TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, digest TEXT UNIQUE NOT NULL, time INTEGER NOT NULL, payload TEXT NOT NULL)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     @Synchronized private fun key(alias: String, algorithm: String, purposes: Int): SecretKey {
@@ -61,9 +61,9 @@ class Vault private constructor(private val context: Context): SQLiteOpenHelper(
         return encode(mac.doFinal(value.toByteArray(Charsets.UTF_8)))
     }
     @Synchronized fun save(app: String, notificationKey: String, sender: String, text: String, time: Long) {
-        if (text.isBlank()) return
+        if (text.isBlank() || time <= 0 || time > System.currentTimeMillis()+300000L) return
         purge()
-        val payload = JSONObject().put("app", app).put("sender", sender).put("text", text).toString()
+        val payload = JSONObject().put("app", app).put("sender", sender).put("text", text).put("event", notificationKey).toString()
         val unique = digest(JSONObject().put("key", notificationKey).put("time", time).put("payload", payload).toString())
         writableDatabase.insertWithOnConflict("history", null, ContentValues().apply {
             put("digest", unique); put("time", time); put("payload", encrypt(payload))
@@ -79,7 +79,7 @@ class Vault private constructor(private val context: Context): SQLiteOpenHelper(
             while (cursor.moveToNext()) {
                 val payload = JSONObject(decrypt(cursor.getString(2)))
                 val text = payload.getString("text")
-                list += Entry(cursor.getLong(0), payload.getString("app"), payload.getString("sender"), text, cursor.getLong(1), CaptureRules.notice(text))
+                list += Entry(cursor.getLong(0), payload.getString("app"), payload.getString("sender"), text, cursor.getLong(1), CaptureRules.notice(text), payload.optString("event"))
             }
         }
         return list

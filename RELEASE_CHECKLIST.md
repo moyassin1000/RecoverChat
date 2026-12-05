@@ -5,4 +5,4 @@
 - Verify device lock and retention; review encryption and secure erase limitations.
 - Review Google Play target API at submission, Data Safety, permission disclosure, Google Ads privacy and independent branding.
 - Add publisher contact and privacy policy URL; configure production signing in secrets and real AdMob units only after approval.
-- Pending: reliable deletion/edited-message matching where possible, additional languages, native ads, production billing, backup/export, store assets and device testing.
+- Pending: validate same-event candidate heuristics (never claim certainty), additional languages, validate native test ads and encrypted message backups, production billing product and verification, store assets and device testing.
