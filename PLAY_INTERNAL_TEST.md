@@ -16,3 +16,5 @@ Verify installation with Play Protect enabled; permission prompt after clear dis
 Official guidance: https://developers.google.com/android/play-protect/warning-dev-guidance
 https://support.google.com/googleplay/android-developer/answer/9842756
 https://support.google.com/googleplay/android-developer/answer/9845334
+
+Build 8 signing instructions supersede the earlier workflow details: see SIGNING.md. Both APK and AAB are signed with the pinned key by the manual workflow.

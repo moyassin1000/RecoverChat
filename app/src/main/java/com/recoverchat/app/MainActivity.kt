@@ -250,7 +250,7 @@ class MainActivity : FragmentActivity() {
                 } else Text(tr("Store product not configured yet.","المنتج غير مهيأ بعد في متجر Google Play."))
                 }
                 RcSection(tr("Backup & restore","النسخ الاحتياطي والاستعادة"),R.drawable.rc_media) { BackupControls(ar) }
-                RcSection(tr("Help & information","المساعدة والمعلومات"),R.drawable.rc_help) { OutlinedButton(onClick={help=true},modifier=Modifier.fillMaxWidth()){Text(tr("How to use RecoverChat","طريقة استخدام RecoverChat"))}; Text("V2.5 • Build 7") }
+                RcSection(tr("Help & information","المساعدة والمعلومات"),R.drawable.rc_help) { OutlinedButton(onClick={help=true},modifier=Modifier.fillMaxWidth()){Text(tr("How to use RecoverChat","طريقة استخدام RecoverChat"))}; Text("V2.5.1 • Build 8") }
                 }
             } else if(tab==1 || tab==2) {
                 Text(if(tab==1) tr("History","سجل الرسائل") else tr("Notices","إشعارات الحذف"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)

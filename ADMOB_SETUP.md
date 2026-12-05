@@ -12,7 +12,7 @@ admobRewardedId=YOUR_REWARDED_UNIT
 admobNativeId=YOUR_NATIVE_UNIT
 admobInterstitialId=YOUR_INTERSTITIAL_UNIT
 
-Run gradle :app:bundleCommercial. Release remains offline and the default CI uses test units. Sign the commercial AAB with the same established upload key before Google Play testing. The existing signing workflow is for the offline variant only. Update privacy URL and Data Safety to reflect SDK behavior, configure UMP privacy messages, verify consent/placement and Play/AdMob approval. No real ads, payments or publisher earnings have been activated by this commit.
+Run gradle :app:bundleCommercial. Release remains offline and the default CI uses test units. Sign the commercial AAB with the same established upload key before Google Play testing. The Signed APK and AAB workflow supports commercial and offline variants after permanent key setup (SIGNING.md). Update privacy URL and Data Safety to reflect SDK behavior, configure UMP privacy messages, verify consent/placement and Play/AdMob approval. No real ads, payments or publisher earnings have been activated by this commit.
 
 https://developers.google.com/admob/android/privacy
 https://developers.google.com/admob/android/test-ads

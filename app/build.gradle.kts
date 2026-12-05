@@ -22,8 +22,8 @@ android {
         applicationId = "com.recoverchat.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.5"
+        versionCode = 8
+        versionName = "2.5.1"
         buildConfigField("boolean", "ADS_AVAILABLE", "false")
         buildConfigField("boolean", "ADS_TEST", "true")
         buildConfigField("String", "AD_BANNER", "\""+testBannerId+"\"")

@@ -26,11 +26,11 @@ jobs:
         run: python3 scripts/audit_release_manifest.py
       - uses: actions/upload-artifact@v4
         with:
-          name: RecoverChat-V2.5-Build7-OFFLINE-UNSIGNED-AAB
+          name: RecoverChat-V2.5.1-Build8-OFFLINE-UNSIGNED-AAB
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: RecoverChat-V2.5-Build7-ADMOB-TEST-UNSIGNED-AAB
+          name: RecoverChat-V2.5.1-Build8-ADMOB-TEST-UNSIGNED-AAB
           path: app/build/outputs/bundle/commercial/app-commercial.aab
           if-no-files-found: error

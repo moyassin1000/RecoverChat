@@ -1,14 +1,35 @@
-name: Sign AAB for Google Play
+name: Signed APK and AAB
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "commercial = AdMob test by default; release = offline"
+        type: choice
+        options:
+          - commercial
+          - release
+        default: commercial
 permissions:
   contents: read
+concurrency:
+  group: recoverchat-signing
+  cancel-in-progress: false
 jobs:
   sign:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: play-release
     steps:
+      - name: Check permanent signing configuration
+        env:
+          RC_KEYSTORE: ${{ secrets.RC_UPLOAD_KEYSTORE_BASE64 }}
+          RC_STORE_PASSWORD: ${{ secrets.RC_STORE_PASSWORD }}
+          RC_KEY_ALIAS: ${{ secrets.RC_KEY_ALIAS }}
+          RC_KEY_PASSWORD: ${{ secrets.RC_KEY_PASSWORD }}
+          RC_CERT: ${{ secrets.RC_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${RC_KEYSTORE:?Missing permanent keystore}" "${RC_STORE_PASSWORD:?Missing password}" "${RC_KEY_ALIAS:?Missing alias}" "${RC_KEY_PASSWORD:?Missing key password}" "${RC_CERT:?Missing expected certificate fingerprint}"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -20,26 +41,35 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-36 build-tools;35.0.0"
-      - run: gradle --no-daemon :app:testReleaseUnitTest :app:bundleRelease
-      - run: python3 scripts/audit_release_manifest.py
-      - name: Sign using owner's existing upload key
-        shell: bash
+      - name: Test and build unsigned release files
         env:
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          case "$VARIANT" in commercial) task=Commercial ;; release) task=Release ;; *) exit 1 ;; esac
+          gradle --no-daemon ":app:test${task}UnitTest" ":app:assemble${task}" ":app:bundle${task}"
+          if [ "$VARIANT" = release ]; then python3 scripts/audit_release_manifest.py; fi
+      - name: Sign APK and AAB with permanent key and verify
+        env:
+          VARIANT: ${{ inputs.variant }}
           RC_KEYSTORE: ${{ secrets.RC_UPLOAD_KEYSTORE_BASE64 }}
           RC_STORE_PASSWORD: ${{ secrets.RC_STORE_PASSWORD }}
           RC_KEY_ALIAS: ${{ secrets.RC_KEY_ALIAS }}
           RC_KEY_PASSWORD: ${{ secrets.RC_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          : "${RC_KEYSTORE:?Configure upload key secret}" "${RC_STORE_PASSWORD:?Configure store password}" "${RC_KEY_ALIAS:?Configure key alias}" "${RC_KEY_PASSWORD:?Configure key password}"
-          umask 077
-          keyfile="$(mktemp)"
-          trap 'rm -f "$keyfile"' EXIT
-          printf '%s' "$RC_KEYSTORE" | base64 --decode > "$keyfile"
-          jarsigner -keystore "$keyfile" -storepass:env RC_STORE_PASSWORD -keypass:env RC_KEY_PASSWORD -signedjar RecoverChat-Play-Release.aab app/build/outputs/bundle/release/app-release.aab "$RC_KEY_ALIAS"
-          jarsigner -verify RecoverChat-Play-Release.aab
+          RC_CERT: ${{ secrets.RC_CERT_SHA256 }}
+        run: bash scripts/sign_release.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: RecoverChat-Play-Signed-AAB
-          path: RecoverChat-Play-Release.aab
+          name: RecoverChat-${{ inputs.variant }}-SIGNED-APK
+          path: signed/RecoverChat.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RecoverChat-${{ inputs.variant }}-SIGNED-AAB
+          path: signed/RecoverChat.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RecoverChat-signing-certificate
+          path: signed/certificate.sha256
           if-no-files-found: error
