@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 @Composable fun MediaScreen(ar: Boolean) {
     val context = LocalContext.current
-    val vault = remember { MediaVault(context) }
+    val vault = remember { MediaVault.get(context) }
     val scope = rememberCoroutineScope()
     fun tr(en: String, arabic: String) = if (ar) arabic else en
     var list by remember { mutableStateOf(emptyList<MediaItem>()) }
@@ -25,7 +25,16 @@ import kotlinx.coroutines.withContext
     var sort by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { list = withContext(Dispatchers.IO) { vault.purge(); vault.list() } }
+    var auto by remember { mutableStateOf(MediaSync.prefs(context).getString("folder",null)!=null) }
+    var explain by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<MediaItem?>(null) }
+    var limit by remember { mutableStateOf(context.getSharedPreferences("capture",0).getLong("mediaLimit",256L*1024*1024)/1048576L) }
+    val folderPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if(uri!=null) { auto=MediaSync.start(context,uri); if(!auto) error=tr("Select a standard WhatsApp media folder only","اختر مجلد وسائط واتساب معروفاً فقط") }
+    }
+    if(explain) AlertDialog(onDismissRequest={explain=false},title={Text(tr("Periodic local copies","نسخ محلي دوري"))},text={Text(tr("Choose an existing WhatsApp media subfolder on your own device. Existing files may be copied. Scans run every 15 minutes or later. Files deleted before a scan cannot be recovered. Hidden, sent and private folders are excluded.","اختر مجلد وسائط واتساب على جهازك فقط. قد تُنسخ الملفات الموجودة. الفحص كل 15 دقيقة أو أكثر. لا يمكن استرجاع ما حُذف قبل الفحص. تُستثنى المجلدات المخفية والخاصة والمرسلة."))},confirmButton={Button(onClick={explain=false;folderPicker.launch(null)}){Text(tr("Choose folder","اختيار مجلد"))}},dismissButton={TextButton(onClick={explain=false}){Text(tr("Cancel","إلغاء"))}})
+    preview?.let{MediaPreview(it,vault){preview=null}}
+    LaunchedEffect(Unit) { while(true) { list=withContext(Dispatchers.IO){vault.purge();vault.list()}; kotlinx.coroutines.delay(4000) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         scope.launch {
             busy = true
@@ -42,7 +51,9 @@ import kotlinx.coroutines.withContext
     Column(Modifier.fillMaxSize()) {
         Text(tr("Private media copies", "نسخ الوسائط الخاصة"), style = MaterialTheme.typography.titleLarge)
         Text(tr("Choose accessible downloaded files. This does not retrieve previously deleted or view-once media.", "اختر ملفات تم تنزيلها ومتاحة. لا يسترجع هذا الملفات المحذوفة مسبقاً أو وسائط العرض مرة واحدة."))
-        Text(tr("Storage: ", "التخزين: ") + "%.1f MB".format(list.sumOf { it.bytes } / 1048576.0))
+        Text(tr("Storage: ", "التخزين: ") + "%.1f MB".format(list.sumOf { it.bytes } / 1048576.0) + " / $limit MB")
+        Row { listOf(128L,256L,512L).forEach { mb -> FilterChip(selected=limit==mb,onClick={limit=mb;context.getSharedPreferences("capture",0).edit().putLong("mediaLimit",mb*1048576L).apply()},label={Text("$mb MB")}) } }
+        Row { OutlinedButton(onClick={if(auto){MediaSync.stop(context);auto=false}else explain=true}){Text(if(auto) tr("Stop auto-copy","إيقاف النسخ التلقائي") else tr("Auto-copy folder","نسخ مجلد دوري"))}; if(auto) TextButton(onClick={MediaSync.syncNow(context)}){Text(tr("Scan now","فحص الآن"))} }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(tr("Import", "حفظ ملفات")) }
             OutlinedButton(onClick = { sort = !sort }) { Text(tr("Sort size", "حسب الحجم")) }
@@ -58,7 +69,7 @@ import kotlinx.coroutines.withContext
                         Text(item.name); Text(item.mime + " • " + item.bytes/1024 + " KB")
                         Row {
                             TextButton(onClick = {
-                                runCatching {
+                                if(item.mime.startsWith("image/") || item.mime.startsWith("video/") || item.mime.startsWith("audio/")) preview=item else runCatching {
                                     val intent = Intent(Intent.ACTION_VIEW).setDataAndType(vault.uri(item),item.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     context.startActivity(intent)
                                 }.onFailure { Toast.makeText(context,tr("No viewer available","لا يوجد مشغل متاح"),Toast.LENGTH_SHORT).show() }

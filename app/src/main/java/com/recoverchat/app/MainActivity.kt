@@ -50,8 +50,7 @@ class MainActivity : FragmentActivity() {
         }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("RecoverChat").setAllowedAuthenticators(authenticators).build())
     }
     override fun onStop() { if (prefs.getBoolean("lock", false)) unlocked = false; super.onStop() }
-    private fun access(): Boolean = getSystemService(NotificationManager::class.java)
-        .isNotificationListenerAccessGranted(android.content.ComponentName(this, CaptureService::class.java))
+    private fun access(): Boolean = packageName in androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -78,7 +77,7 @@ class MainActivity : FragmentActivity() {
                     listOf("💬","↶","🎧","📁","🛡","▣").forEachIndexed { i, glyph ->
                         val angle = (i*60f + spin) * Math.PI/180.0
                         val radius = (48f * (1f-spin/420f)).coerceAtLeast(10f)
-                        Box(Modifier.offset((kotlin.math.cos(angle)*radius).dp, (kotlin.math.sin(angle)*radius).dp).size(62.dp).rotate(-spin/4f).background(Color(0xFF17594E), CircleShape),contentAlignment=Alignment.Center) { Text(glyph,fontSize=27.sp) }
+                        Box(Modifier.offset((kotlin.math.cos(angle)*radius).toFloat().dp, (kotlin.math.sin(angle)*radius).toFloat().dp).size(62.dp).rotate(-spin/4f).background(Color(0xFF17594E), CircleShape),contentAlignment=Alignment.Center) { Text(glyph,fontSize=27.sp) }
                     }
                 }
                 Text("RecoverChat", fontSize=32.sp, fontWeight=FontWeight.Bold)
@@ -131,7 +130,7 @@ class MainActivity : FragmentActivity() {
             text = { Text(tr("This deletes local copies and stops capture. Original WhatsApp messages are unchanged.", "يحذف النسخ المحلية ويوقف الحفظ. رسائل واتساب الأصلية لن تتغير.")) },
             confirmButton = { Button(onClick = {
                 prefs.edit().putLong("enabledAt", 0).apply(); enabled = false
-                runCatching { vault.clear(); MediaVault(this@MainActivity).clear() }.onSuccess { entries = emptyList() }.onFailure { error = true }
+                runCatching { vault.clear(); MediaSync.stop(this@MainActivity); MediaVault.get(this@MainActivity).clear() }.onSuccess { entries = emptyList() }.onFailure { error = true }
                 clear = false
             }) { Text(tr("Erase", "حذف")) } },
             dismissButton = { TextButton(onClick = { clear = false }) { Text(tr("Cancel", "إلغاء")) } }
@@ -190,7 +189,7 @@ class MainActivity : FragmentActivity() {
                     OutlinedButton(onClick={ads.reward { rewardUntil=System.currentTimeMillis()+3600000L }}) { Text(tr("Optional ad: hide banner for 1 hour","إعلان اختياري: إخفاء البانر ساعة")) }
                     if (System.currentTimeMillis()>rewardUntil) ads.Banner(Modifier.fillMaxWidth())
                 }
-                Text("V2.0 • Build 2")
+                Text("V2.1 • Build 3")
                 }
             } else {
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(tr("Search history", "البحث في السجل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())

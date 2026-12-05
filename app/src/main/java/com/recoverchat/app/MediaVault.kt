@@ -9,7 +9,11 @@ import java.util.UUID
 import org.json.JSONObject
 
 data class MediaItem(val id: String, val name: String, val mime: String, val bytes: Long, val date: Long)
-class MediaVault(private val context: Context) {
+class MediaVault private constructor(private val context: Context) {
+    companion object {
+        @Volatile private var instance: MediaVault? = null
+        fun get(context: Context): MediaVault = instance ?: synchronized(this) { instance ?: MediaVault(context.applicationContext).also { instance=it } }
+    }
     private val root = File(context.filesDir, "media-vault").apply { mkdirs() }
     private val prefs = context.getSharedPreferences("capture", Context.MODE_PRIVATE)
     private fun meta(id: String) = File(root, "$id.json")
