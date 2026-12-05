@@ -21,11 +21,16 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36 build-tools;35.0.0"
       - name: Test and build
-        run: gradle --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:bundleRelease
+        run: gradle --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:testCommercialUnitTest :app:bundleRelease :app:bundleCommercial
       - name: Audit merged release manifest
         run: python3 scripts/audit_release_manifest.py
       - uses: actions/upload-artifact@v4
         with:
-          name: RecoverChat-V2.4-Build6-UNSIGNED-AAB
+          name: RecoverChat-V2.5-Build7-OFFLINE-UNSIGNED-AAB
           path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RecoverChat-V2.5-Build7-ADMOB-TEST-UNSIGNED-AAB
+          path: app/build/outputs/bundle/commercial/app-commercial.aab
           if-no-files-found: error

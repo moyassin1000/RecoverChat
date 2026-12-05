@@ -49,15 +49,16 @@ import kotlinx.coroutines.withContext
             busy = false
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        Text(tr("Private media copies", "نسخ الوسائط الخاصة"), style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(tr("Private media copies", "خزنة الوسائط"), style = MaterialTheme.typography.headlineSmall)
         Text(tr("Choose accessible downloaded files. This does not retrieve previously deleted or view-once media.", "اختر ملفات تم تنزيلها ومتاحة. لا يسترجع هذا الملفات المحذوفة مسبقاً أو وسائط العرض مرة واحدة."))
         Text(tr("Storage: ", "التخزين: ") + "%.1f MB".format(list.sumOf { it.bytes } / 1048576.0) + " / $limit MB")
+        LinearProgressIndicator(progress={ (list.sumOf{it.bytes}/(limit*1048576.0)).toFloat().coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
         Row { listOf(128L,256L,512L).forEach { mb -> FilterChip(selected=limit==mb,onClick={limit=mb;context.getSharedPreferences("capture",0).edit().putLong("mediaLimit",mb*1048576L).apply()},label={Text("$mb MB")}) } }
         Row { OutlinedButton(onClick={if(auto){MediaSync.stop(context);auto=false}else explain=true}){Text(if(auto) tr("Stop auto-copy","إيقاف النسخ التلقائي") else tr("Auto-copy folder","نسخ مجلد دوري"))}; if(auto) TextButton(onClick={MediaSync.syncNow(context)}){Text(tr("Scan now","فحص الآن"))} }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(tr("Import", "حفظ ملفات")) }
-            OutlinedButton(onClick = { sort = !sort }) { Text(tr("Sort size", "حسب الحجم")) }
+            Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) },modifier=Modifier.weight(1f)) { Text(tr("Import", "حفظ ملفات")) }
+            OutlinedButton(onClick = { sort = !sort },modifier=Modifier.weight(1f)) { Text(tr("Sort size", "حسب الحجم")) }
         }
         OutlinedTextField(filter, { filter = it }, label = { Text(tr("File name or type", "اسم الملف أو النوع")) }, modifier = Modifier.fillMaxWidth())
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -67,7 +68,7 @@ import kotlinx.coroutines.withContext
             items(visible, key = { it.id }) { item ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(item.name); Text(item.mime + " • " + item.bytes/1024 + " KB")
+                        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){RcIcon(R.drawable.rc_media);Spacer(Modifier.width(8.dp));Text(item.name,style=MaterialTheme.typography.titleMedium)}; Text(item.mime + " • " + item.bytes/1024 + " KB")
                         Row {
                             TextButton(onClick = {
                                 if(item.mime.startsWith("image/") || item.mime.startsWith("video/") || item.mime.startsWith("audio/")) preview=item else runCatching {

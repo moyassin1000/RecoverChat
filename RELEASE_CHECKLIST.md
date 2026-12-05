@@ -12,3 +12,7 @@
 - Owner configures upload key secrets and signs using manual workflow. Standard build unsigned.
 - Confirm installation through Play internal testing without disabling Play Protect. No approval guarantee.
 - Test likely verification-code filtering and permission revocation; complete privacy contact and commercial review. No real ads or billing in release.
+
+## V2.5
+- Test both variants, check offline permission audit, layout/RTL/dark mode and filters on a device.
+- Commercial variant: test units only; verify UMP and reward behavior, configure live IDs separately, update store privacy disclosures before publication. No production ad delivery or billing enabled.

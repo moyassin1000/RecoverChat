@@ -19,30 +19,34 @@ class Ads(private val activity: Activity) {
     var ready by mutableStateOf(false)
         private set
     private var initializing = false
+    private var optedIn=false
     private var lastFull = 0L
     private var interstitial: InterstitialAd? = null
     private var rewarded: RewardedAd? = null
     fun start() {
+        optedIn=true
         consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
             UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { init() }
         }, { init() })
     }
     private fun init() {
-        if (!consent.canRequestAds() || initializing) return
+        if (!optedIn || !consent.canRequestAds()) return
+        if (initializing) { ready=true; preload(); return }
         initializing = true
-        MobileAds.initialize(activity) { activity.runOnUiThread { ready = true; preload() } }
+        MobileAds.initialize(activity) { activity.runOnUiThread { ready = optedIn && consent.canRequestAds(); preload() } }
     }
     private fun preload() {
-        if (!ready || !consent.canRequestAds()) return
-        InterstitialAd.load(activity, "ca-app-pub-3940256099942544/1033173712", AdRequest.Builder().build(), object: InterstitialAdLoadCallback() {
-            override fun onAdLoaded(ad: InterstitialAd) { interstitial = ad }
+        if (!optedIn || !ready || !consent.canRequestAds()) return
+        InterstitialAd.load(activity, BuildConfig.AD_INTERSTITIAL, AdRequest.Builder().build(), object: InterstitialAdLoadCallback() {
+            override fun onAdLoaded(ad: InterstitialAd) { if(canShow()) interstitial = ad }
         })
-        RewardedAd.load(activity, "ca-app-pub-3940256099942544/5224354917", AdRequest.Builder().build(), object: RewardedAdLoadCallback() {
-            override fun onAdLoaded(ad: RewardedAd) { rewarded = ad }
+        RewardedAd.load(activity, BuildConfig.AD_REWARD, AdRequest.Builder().build(), object: RewardedAdLoadCallback() {
+            override fun onAdLoaded(ad: RewardedAd) { if(canShow()) rewarded = ad }
         })
     }
-    fun privacy() { UserMessagingPlatform.showPrivacyOptionsForm(activity) { ready = consent.canRequestAds() && initializing } }
-    fun canShow() = ready && consent.canRequestAds()
+    fun privacy() { UserMessagingPlatform.showPrivacyOptionsForm(activity) { ready = optedIn && consent.canRequestAds() && initializing } }
+    fun stop(){ optedIn=false;ready=false;interstitial=null;rewarded=null }
+    fun canShow() = optedIn && ready && consent.canRequestAds()
     fun transition() {
         if (!canShow() || System.currentTimeMillis()-lastFull < 180000L) return
         val ad = interstitial ?: return
@@ -70,7 +74,7 @@ class Ads(private val activity: Activity) {
         var ad by remember{mutableStateOf<NativeAd?>(null)}
         DisposableEffect(Unit){
             var disposed=false
-            val loader=AdLoader.Builder(activity,"ca-app-pub-3940256099942544/2247696110").forNativeAd{loaded->
+            val loader=AdLoader.Builder(activity,BuildConfig.AD_NATIVE).forNativeAd{loaded->
                 if(disposed)loaded.destroy() else {ad?.destroy();ad=loaded}
             }.build()
             loader.loadAd(AdRequest.Builder().build())
@@ -91,7 +95,7 @@ class Ads(private val activity: Activity) {
     }
     @Composable fun Banner(modifier: Modifier = Modifier) {
         if (!canShow()) return
-        val view = remember { AdView(activity).apply { setAdSize(AdSize.BANNER); adUnitId = "ca-app-pub-3940256099942544/6300978111"; loadAd(AdRequest.Builder().build()) } }
+        val view = remember { AdView(activity).apply { setAdSize(AdSize.BANNER); adUnitId = BuildConfig.AD_BANNER; loadAd(AdRequest.Builder().build()) } }
         DisposableEffect(view) { onDispose { view.destroy() } }
         AndroidView(factory = { view }, modifier = modifier)
     }
