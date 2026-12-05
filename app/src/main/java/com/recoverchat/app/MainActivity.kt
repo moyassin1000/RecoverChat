@@ -27,6 +27,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +46,8 @@ class MainActivity : FragmentActivity() {
     private val premium by lazy { Premium(this) }
     override fun onDestroy(){premium.close();super.onDestroy()}
     private var unlocked by mutableStateOf(false)
+    private var lockActive by mutableStateOf(false)
+    private var selectedLanguage by mutableStateOf("system")
     private fun authenticate() {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) return
@@ -55,15 +59,20 @@ class MainActivity : FragmentActivity() {
     private fun access(): Boolean = packageName in androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        selectedLanguage=prefs.getString("language","system") ?: "system"
+        lockActive=prefs.getBoolean("lock",false)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF36D7A8), background = Color(0xFF101C23), surface = Color(0xFF1A2C33))) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var splash by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) { delay(1500); splash = false }
-                    if (splash) Intro() else if (prefs.getBoolean("lock", false) && !unlocked) {
+                    val lang=if(selectedLanguage=="system") java.util.Locale.getDefault().language else selectedLanguage
+                    CompositionLocalProvider(LocalLayoutDirection provides if(lang=="ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    if (splash) Intro() else if (lockActive && !unlocked) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Button(onClick = { authenticate() }) { Text("Unlock / فتح القفل") } }
-                    } else Home()
+                    } else Home(lang)
+                    }
                 }
             }
         }
@@ -86,9 +95,10 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
-    @Composable private fun Home() {
-        val ar = java.util.Locale.getDefault().language == "ar"
-        fun tr(en: String, arabic: String) = if (ar) arabic else en
+    @Composable private fun Home(lang:String) {
+        val ar = lang == "ar"
+        fun tr(en: String, arabic: String) = Labels.text(lang,en,arabic)
+        var languageMenu by remember { mutableStateOf(false) }
         var allowed by remember { mutableStateOf(access()) }
         var enabled by remember { mutableStateOf(prefs.getLong("enabledAt", 0) > 0) }
         var entries by remember { mutableStateOf(emptyList<Entry>()) }
@@ -164,9 +174,10 @@ class MainActivity : FragmentActivity() {
                 Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("Settings", "الإعدادات")) })
             }
             Spacer(Modifier.height(10.dp))
-            if (tab == 2) { MediaScreen(ar) } else if (tab == 3) {
+            if (tab == 2) { MediaScreen(lang) } else if (tab == 3) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Text(tr("Privacy & storage", "الخصوصية والتخزين"), style = MaterialTheme.typography.titleLarge)
+                Box { OutlinedButton(onClick={languageMenu=true}) { Text("Language / اللغة: "+(Labels.languages[selectedLanguage] ?: "System")) }; DropdownMenu(expanded=languageMenu,onDismissRequest={languageMenu=false}) { Labels.languages.forEach { (code,name) -> DropdownMenuItem(text={Text(name)},onClick={selectedLanguage=code;prefs.edit().putString("language",code).apply();languageMenu=false}) } } }
                 Spacer(Modifier.height(8.dp))
                 Text(tr("Messages are encrypted locally. Imported files are private app copies, not encrypted. No message content is shared with advertising services. Deletion notices cannot identify a specific removed message.", "الرسائل مشفّرة محلياً. الملفات المستوردة نسخ خاصة بالتطبيق غير مشفّرة. لا تُشارك المحادثات مع الإعلانات. إشعار الحذف لا يحدد رسالة بعينها."))
                 Spacer(Modifier.height(12.dp))
@@ -179,7 +190,7 @@ class MainActivity : FragmentActivity() {
                     Text(tr("Device lock","قفل الجهاز"),Modifier.weight(1f))
                     Switch(checked=lockEnabled,onCheckedChange={ desired ->
                         if (desired && BiometricManager.from(this@MainActivity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)!=BiometricManager.BIOMETRIC_SUCCESS) return@Switch
-                        lockEnabled=desired; unlocked=!desired; prefs.edit().putBoolean("lock",desired).apply()
+                        lockEnabled=desired; unlocked=!desired; lockActive=desired; prefs.edit().putBoolean("lock",desired).apply()
                     })
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -201,7 +212,7 @@ class MainActivity : FragmentActivity() {
                     Button(enabled=premium.price.isNotBlank()&&!premium.owned,onClick={premium.buy()}){Text(tr("Remove ads","إزالة الإعلانات")+" "+premium.price)}
                     TextButton(onClick={premium.restore()}){Text(tr("Restore purchases","استعادة المشتريات"))}
                 } else Text(tr("Store product not configured yet.","المنتج غير مهيأ بعد في متجر Google Play."))
-                Text("V2.2 • Build 4")
+                Text("V2.3 • Build 5")
                 }
             } else {
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(tr("Search history", "البحث في السجل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())

@@ -34,8 +34,10 @@ class CaptureService : NotificationListenerService() {
             if (prefs.getLong("enabledAt", 0) != since) return@execute
             runCatching {
                 for ((sender, body, time) in rows) {
-                    if (prefs.getLong("enabledAt", 0) != since) break
-                    Vault.get(this).save(app, sbn.key, sender.take(500), body, time)
+                    val vault=Vault.get(this)
+                    synchronized(vault) {
+                        if(prefs.getLong("enabledAt",0)==since) vault.save(app,sbn.key,sender.take(500),body,time)
+                    }
                 }
             }.onFailure { prefs.edit().putBoolean("captureError", true).apply() }
         }

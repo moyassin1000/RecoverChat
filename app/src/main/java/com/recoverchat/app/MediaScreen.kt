@@ -15,11 +15,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable fun MediaScreen(ar: Boolean) {
+@Composable fun MediaScreen(lang: String) {
+    val ar=lang=="ar"
     val context = LocalContext.current
     val vault = remember { MediaVault.get(context) }
     val scope = rememberCoroutineScope()
-    fun tr(en: String, arabic: String) = if (ar) arabic else en
+    fun tr(en: String, arabic: String) = Labels.text(lang,en,arabic)
     var list by remember { mutableStateOf(emptyList<MediaItem>()) }
     var busy by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(false) }

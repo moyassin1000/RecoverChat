@@ -58,7 +58,9 @@ class MediaWorker(c: Context, p: WorkerParameters): Worker(c,p) {
                     if(prefs.getBoolean("seen_"+fingerprint,false)) continue
                     checked++
                     synchronized(vault) {
-                        if(!isStopped && prefs.getString("folder",null)==folderUri && runCatching { vault.import(file.uri) }.getOrDefault(false)) prefs.edit().putBoolean("seen_"+fingerprint,true).apply()
+                        if(!isStopped && prefs.getString("folder",null)==folderUri) {
+                            runCatching { vault.import(file.uri) }.onSuccess { prefs.edit().putBoolean("seen_"+fingerprint,true).apply() }
+                        }
                     }
                 }
             }
