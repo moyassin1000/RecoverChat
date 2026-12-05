@@ -14,3 +14,5 @@ APK signed locally with the upload key installs on compatible Android devices, s
 
 Official: https://developer.android.com/studio/publish/app-signing
 https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets
+
+The manual signing workflow now also uploads a combined SIGNED-APK-AAB ZIP with both files and certificate fingerprint. Standard CI separately provides a test APK and unsigned AAB together, clearly labeled; do not use that test package as a signed release.

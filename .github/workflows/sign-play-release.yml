@@ -73,3 +73,15 @@ jobs:
           name: RecoverChat-signing-certificate
           path: signed/certificate.sha256
           if-no-files-found: error
+      - name: Prepare combined signed package
+        run: |
+          printf '%s\n' 'APK: installation subject to Android and Play Protect checks.' 'AAB: upload using the matching registered Play upload certificate.' 'Both use the pinned signing certificate. Play-distributed APKs may use a different app-signing key.' > signed/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RecoverChat-${{ inputs.variant }}-SIGNED-APK-AAB
+          path: |
+            signed/RecoverChat.apk
+            signed/RecoverChat.aab
+            signed/certificate.sha256
+            signed/README.txt
+          if-no-files-found: error
